@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Stock Market Dashboard</title>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+            background-color: #f4f6f8;
+        }
+
+        h2, h3 {
+            color: #2c3e50;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+        }
+
+        select, button {
+            padding: 8px 12px;
+            margin: 5px;
+            font-size: 14px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            background-color: #3498db;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        canvas {
+            background: white;
+            border-radius: 10px;
+            padding: 10px;
+            margin-top: 20px;
+        }
+
+        #topData {
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>📊 Stock Market Dashboard</h2>
+
+<!-- Controls -->
+<div class="controls">
+
+    <!-- Company -->
+    <label>Select Company:</label>
+    <select id="company">
+        <option value="INFY">INFY</option>
+        <option value="TCS">TCS</option>
+        <option value="RELIANCE">RELIANCE</option>
+    </select>
+
+    <!-- Period -->
+    <label>Select Time Range:</label>
+    <select id="period">
+        <option value="1mo">Last 30 Days</option>
+        <option value="3mo">Last 90 Days</option>
+    </select>
+
+    <button onclick="loadData()">Show Data</button>
+</div>
+
+<!-- Top Gainer / Loser -->
+<button onclick="getTop()">Show Top Gainer / Loser</button>
+<p id="topData"></p>
+
+<!-- Compare -->
+<h3>📈 Compare Stocks</h3>
+
+<select id="stock1">
+    <option value="INFY">INFY</option>
+    <option value="TCS">TCS</option>
+</select>
+
+<select id="stock2">
+    <option value="RELIANCE">RELIANCE</option>
+    <option value="TCS">TCS</option>
+</select>
+
+<button onclick="compareStocks()">Compare Stocks</button>
+
+<!-- Chart -->
+<canvas id="chart" width="900" height="400"></canvas>
+
+<script>
+let chart;
+
+// 🔹 Load Single Stock
+function loadData() {
+    const symbol = document.getElementById("company").value;
+    const period = document.getElementById("period").value;
+
+    console.log("Selected Period:", period);
+
+    fetch(`/data/${symbol}?period=${period}`)
+        .then(res => res.json())
+        .then(data => {
+
+            console.log("Rows received:", data.length);
+
+            const dates = data.map(d => new Date(d.Date).toLocaleDateString());
+            const prices = data.map(d => d.Close);
+
+            const ctx = document.getElementById('chart').getContext('2d');
+
+            if (chart) chart.destroy();
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: symbol + " Closing Price",
+                        data: prices,
+                        borderWidth: 2
+                    }]
+                }
+            });
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Error loading data");
+        });
+}
+
+// 🔹 Top Gainer / Loser
+function getTop() {
+    fetch('/top')
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById("topData").innerText =
+                "Top Gainer: " + data.top_gainer +
+                " | Top Loser: " + data.top_loser;
+        });
+}
+
+// 🔹 Compare Stocks
+function compareStocks() {
+    const s1 = document.getElementById("stock1").value;
+    const s2 = document.getElementById("stock2").value;
+
+    Promise.all([
+        fetch(`/data/${s1}?period=1mo`).then(res => res.json()),
+        fetch(`/data/${s2}?period=1mo`).then(res => res.json())
+    ])
+    .then(([data1, data2]) => {
+
+        const dates = data1.map(d => new Date(d.Date).toLocaleDateString());
+        const prices1 = data1.map(d => d.Close);
+        const prices2 = data2.map(d => d.Close);
+
+        const ctx = document.getElementById('chart').getContext('2d');
+
+        if (chart) chart.destroy();
+
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: dates,
+                datasets: [
+                    {
+                        label: s1,
+                        data: prices1,
+                        borderWidth: 2
+                    },
+                    {
+                        label: s2,
+                        data: prices2,
+                        borderWidth: 2
+                    }
+                ]
+            }
+        });
+    });
+}
+</script>
+
+</body>
+</html>
